@@ -6,19 +6,21 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 public record BodegaRequest(
-        @NotBlank(message = "[!] ERROR: El nombre de la bodega es obligatorio.")
-        @Size(max = 100, message = "[!] ERROR: El nombre de la bodega no puede superar los 100 caracteres")
+        @NotBlank(message = "El nombre de la bodega es obligatorio")
+        @Size(max = 100, message = "El nombre de la bodega no puede superar 100 caracteres")
         String nombre,
-        @NotBlank(message = "[!] ERROR: La direccion es obligatoria.")
-        @Size(max = 100, message = "[!] ERROR: La direccion no puede superar los 100 caracteres")
+
+        @NotBlank(message = "La dirección es obligatoria")
+        @Size(max = 150, message = "La dirección no puede superar 150 caracteres")
         String direccion,
-        @NotNull(message = "[!] ERROR: La capacidad no puede ser nula.")
-        @Positive(message = "[!] ERROR: La cantida de debe de ser mayor a 0")
+
+        @NotNull(message = "La capacidad es obligatoria")
+        @Positive(message = "La capacidad debe ser mayor a 0")
         Integer capacidad,
 
-        @NotBlank(message = "[!] ERROR: La cuidad es obligatoria.")
-        @NotNull(message = "[!] ERROR: La cuidad no puede ser nula.")
+        @NotNull(message = "La ciudad es obligatoria")
         Long ciudadId,
+
         Long encargadoId
 ) {
 }
