@@ -10,7 +10,8 @@ import lombok.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-
+import com.logitrack.audit.AuditoriaListener;
+@EntityListeners(AuditoriaListener.class)
 @Entity
 @Table(name = "movimiento")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor

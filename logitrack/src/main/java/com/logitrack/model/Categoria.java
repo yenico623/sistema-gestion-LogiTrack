@@ -4,7 +4,8 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.*;
-
+import com.logitrack.audit.AuditoriaListener;
+@EntityListeners(AuditoriaListener.class)
 @Entity
 @Table(name = "categoria")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor

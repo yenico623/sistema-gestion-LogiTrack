@@ -8,7 +8,8 @@ import jakarta.validation.constraints.Size;
 import lombok.*;
 
 import java.math.BigDecimal;
-
+import com.logitrack.audit.AuditoriaListener;
+@EntityListeners(AuditoriaListener.class)
 @Entity
 @Table(name = "producto")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor

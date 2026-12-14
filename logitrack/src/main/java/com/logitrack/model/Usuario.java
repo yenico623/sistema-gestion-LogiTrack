@@ -9,7 +9,8 @@ import jakarta.validation.constraints.Size;
 import lombok.*;
 
 import java.time.LocalDateTime;
-
+import com.logitrack.audit.AuditoriaListener;
+@EntityListeners(AuditoriaListener.class)
 @Entity
 @Table(name = "usuario")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor
