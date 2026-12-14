@@ -22,4 +22,7 @@ public interface InventarioBodegaRepository extends JpaRepository<InventarioBode
 
     @Query("SELECT COALESCE(SUM(i.cantidad), 0) FROM InventarioBodega i WHERE i.producto.id = :productoId")
     Long sumarStockPorProducto(@Param("productoId") Long productoId);
+
+    @Query("SELECT COALESCE(SUM(i.cantidad), 0) FROM InventarioBodega i WHERE i.bodega.id = :bodegaId")
+    Long sumarCantidadPorBodega(@Param("bodegaId") Long bodegaId);
 }
