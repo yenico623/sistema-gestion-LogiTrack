@@ -20,6 +20,10 @@ public interface InventarioBodegaRepository extends JpaRepository<InventarioBode
 
     boolean existsByProductoId(Long productoId);
 
+    List<InventarioBodega> findByCantidadLessThanOrderByCantidadAsc(Integer umbral);
+
+    List<InventarioBodega> findByBodegaIdAndCantidadLessThanOrderByCantidadAsc(Long bodegaId, Integer umbral);
+
     @Query("SELECT COALESCE(SUM(i.cantidad), 0) FROM InventarioBodega i WHERE i.producto.id = :productoId")
     Long sumarStockPorProducto(@Param("productoId") Long productoId);
 
