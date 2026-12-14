@@ -17,6 +17,7 @@ public class CiudadService {
 
     private final CiudadRepository ciudadRepository;
     private final BodegaRepository bodegaRepository;
+    private final UsuarioActualService usuarioActualService;
 
     @Transactional(readOnly = true)
     public List<Ciudad> listar() {
@@ -31,12 +32,14 @@ public class CiudadService {
 
     @Transactional
     public Ciudad crear(Ciudad ciudad) {
+        usuarioActualService.validarAdmin();
         ciudad.setId(null);
         return ciudadRepository.save(ciudad);
     }
 
     @Transactional
     public Ciudad actualizar(Long id, Ciudad datos) {
+        usuarioActualService.validarAdmin();
         Ciudad ciudad = buscar(id);
         ciudad.setNombre(datos.getNombre());
         ciudad.setDepartamento(datos.getDepartamento());
@@ -45,6 +48,7 @@ public class CiudadService {
 
     @Transactional
     public void eliminar(Long id) {
+        usuarioActualService.validarAdmin();
         buscar(id);
         if (bodegaRepository.existsByCiudadId(id)) {
             throw new BusinessException("No se puede eliminar la ciudad porque tiene bodegas asociadas");

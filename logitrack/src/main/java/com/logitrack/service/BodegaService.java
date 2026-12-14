@@ -4,11 +4,13 @@ import com.logitrack.dto.request.BodegaRequest;
 import com.logitrack.dto.response.BodegaResponse;
 import com.logitrack.dto.response.InventarioResponse;
 import com.logitrack.exception.BusinessException;
+import com.logitrack.exception.ForbiddenException;
 import com.logitrack.exception.ResourceNotFoundException;
 import com.logitrack.model.Bodega;
 import com.logitrack.model.Ciudad;
 import com.logitrack.model.Usuario;
 import com.logitrack.model.enums.EstadoUsuario;
+import com.logitrack.model.enums.Rol;
 import com.logitrack.repository.BodegaRepository;
 import com.logitrack.repository.CiudadRepository;
 import com.logitrack.repository.InventarioBodegaRepository;
@@ -27,9 +29,16 @@ public class BodegaService {
     private final CiudadRepository ciudadRepository;
     private final UsuarioRepository usuarioRepository;
     private final InventarioBodegaRepository inventarioRepository;
+    private final UsuarioActualService usuarioActualService;
 
     @Transactional(readOnly = true)
     public List<BodegaResponse> listar(Long ciudadId) {
+        Usuario actual = usuarioActualService.obtener();
+        if (actual.getRol() != Rol.ADMIN) {
+            return actual.getBodega() == null
+                    ? List.of()
+                    : List.of(BodegaResponse.from(actual.getBodega()));
+        }
         List<Bodega> bodegas = ciudadId == null
                 ? bodegaRepository.findAll()
                 : bodegaRepository.findByCiudadId(ciudadId);
@@ -38,6 +47,7 @@ public class BodegaService {
 
     @Transactional(readOnly = true)
     public BodegaResponse obtener(Long id) {
+        validarAcceso(id);
         return BodegaResponse.from(buscarEntidad(id));
     }
 
@@ -49,6 +59,7 @@ public class BodegaService {
 
     @Transactional
     public BodegaResponse crear(BodegaRequest request) {
+        usuarioActualService.validarAdmin();
         if (bodegaRepository.existsByNombreIgnoreCase(request.nombre())) {
             throw new BusinessException("Ya existe una bodega con el nombre " + request.nombre());
         }
@@ -59,6 +70,7 @@ public class BodegaService {
 
     @Transactional
     public BodegaResponse actualizar(Long id, BodegaRequest request) {
+        usuarioActualService.validarAdmin();
         Bodega bodega = buscarEntidad(id);
         if (bodegaRepository.existsByNombreIgnoreCaseAndIdNot(request.nombre(), id)) {
             throw new BusinessException("Ya existe una bodega con el nombre " + request.nombre());
@@ -69,6 +81,7 @@ public class BodegaService {
 
     @Transactional
     public void eliminar(Long id) {
+        usuarioActualService.validarAdmin();
         buscarEntidad(id);
         if (inventarioRepository.existsByBodegaId(id)) {
             throw new BusinessException("No se puede eliminar la bodega porque tiene inventario registrado");
@@ -81,10 +94,21 @@ public class BodegaService {
 
     @Transactional(readOnly = true)
     public List<InventarioResponse> inventario(Long id) {
+        validarAcceso(id);
         buscarEntidad(id);
         return inventarioRepository.findByBodegaId(id).stream()
                 .map(InventarioResponse::from)
                 .toList();
+    }
+
+    public void validarAcceso(Long bodegaId) {
+        Usuario actual = usuarioActualService.obtener();
+        if (actual.getRol() == Rol.ADMIN) {
+            return;
+        }
+        if (actual.getBodega() == null || !actual.getBodega().getId().equals(bodegaId)) {
+            throw new ForbiddenException("Solo puedes consultar la información de tu bodega");
+        }
     }
 
     private void aplicarDatos(Bodega bodega, BodegaRequest request) {

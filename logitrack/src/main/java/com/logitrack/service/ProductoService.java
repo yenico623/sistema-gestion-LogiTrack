@@ -22,6 +22,7 @@ public class ProductoService {
     private final ProductoRepository productoRepository;
     private final CategoriaRepository categoriaRepository;
     private final InventarioBodegaRepository inventarioRepository;
+    private final UsuarioActualService usuarioActualService;
 
     @Transactional(readOnly = true)
     public List<ProductoResponse> listar(Long categoriaId) {
@@ -44,6 +45,7 @@ public class ProductoService {
 
     @Transactional
     public ProductoResponse crear(ProductoRequest request) {
+        usuarioActualService.validarAdmin();
         if (productoRepository.existsBySku(request.sku())) {
             throw new BusinessException("Ya existe un producto con el SKU " + request.sku());
         }
@@ -54,6 +56,7 @@ public class ProductoService {
 
     @Transactional
     public ProductoResponse actualizar(Long id, ProductoRequest request) {
+        usuarioActualService.validarAdmin();
         Producto producto = buscarEntidad(id);
         if (productoRepository.existsBySkuAndIdNot(request.sku(), id)) {
             throw new BusinessException("Ya existe un producto con el SKU " + request.sku());
@@ -64,6 +67,7 @@ public class ProductoService {
 
     @Transactional
     public void eliminar(Long id) {
+        usuarioActualService.validarAdmin();
         buscarEntidad(id);
         if (inventarioRepository.existsByProductoId(id)) {
             throw new BusinessException("No se puede eliminar el producto porque tiene inventario en bodegas");

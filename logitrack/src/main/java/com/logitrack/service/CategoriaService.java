@@ -17,6 +17,7 @@ public class CategoriaService {
 
     private final CategoriaRepository categoriaRepository;
     private final ProductoRepository productoRepository;
+    private final UsuarioActualService usuarioActualService;
 
     @Transactional(readOnly = true)
     public List<Categoria> listar() {
@@ -31,6 +32,7 @@ public class CategoriaService {
 
     @Transactional
     public Categoria crear(Categoria categoria) {
+        usuarioActualService.validarAdmin();
         if (categoriaRepository.existsByNombreIgnoreCase(categoria.getNombre())) {
             throw new BusinessException("Ya existe una categoría con el nombre " + categoria.getNombre());
         }
@@ -40,6 +42,7 @@ public class CategoriaService {
 
     @Transactional
     public Categoria actualizar(Long id, Categoria datos) {
+        usuarioActualService.validarAdmin();
         Categoria categoria = buscar(id);
         if (categoriaRepository.existsByNombreIgnoreCaseAndIdNot(datos.getNombre(), id)) {
             throw new BusinessException("Ya existe una categoría con el nombre " + datos.getNombre());
@@ -50,6 +53,7 @@ public class CategoriaService {
 
     @Transactional
     public void eliminar(Long id) {
+        usuarioActualService.validarAdmin();
         buscar(id);
         if (productoRepository.existsByCategoriaId(id)) {
             throw new BusinessException("No se puede eliminar la categoría porque tiene productos asociados");
