@@ -4,7 +4,7 @@ API REST en Spring Boot para **LogiTrack S.A.**: controla el inventario de varia
 
 📄 Documentación técnica completa: [docs/LogiTrack-Documentacion-Tecnica.pdf](docs/LogiTrack-Documentacion-Tecnica.pdf)
 
-📘 Manual de usuario: [docs/Manual-de-Usuario.pdf](docs/Manual-de-Usuario.pdf) · versión web en `docs/manual-usuario/index.html`
+📘 Manual de usuario: [Abrir el manual en la web](https://yenico623.github.io/sistema-gestion-LogiTrack/manual-usuario/)
 
 ## Contenido
 
