@@ -1,284 +1,134 @@
 # LogiTrack · Sistema de gestión y auditoría de bodegas
 
-API REST en Spring Boot para **LogiTrack S.A.**: controla el inventario de varias bodegas, registra entradas, salidas y transferencias, y audita cada cambio guardando el estado anterior y el nuevo en JSON. El acceso se protege con **JWT**.
+API REST en Spring Boot para **LogiTrack S.A.**: controla el inventario de varias bodegas, registra entradas, salidas y transferencias, y audita cada cambio con el estado anterior y el nuevo en JSON. El acceso se protege con **JWT**.
 
-📄 Documentación técnica completa: [docs/LogiTrack-Documentacion-Tecnica.pdf](docs/LogiTrack-Documentacion-Tecnica.pdf)
-
-📘 Manual de usuario: [Abrir el manual en la web](https://yenico623.github.io/sistema-gestion-LogiTrack/manual-usuario/)
+| Recurso | Enlace |
+|---|---|
+| 📄 Documentación técnica (PDF) | [docs/LogiTrack-Documentacion-Tecnica.pdf](docs/LogiTrack-Documentacion-Tecnica.pdf) |
+| 📘 Manual de usuario | [Abrir el manual en la web](https://yenico623.github.io/sistema-gestion-LogiTrack/manual-usuario/) |
+| 🚀 API desplegada (Swagger) | [https://logitrack-production-9305be4f.up.railway.app/swagger-ui/index.html](https://logitrack-production-9305be4f.up.railway.app/swagger-ui/index.html) |
 
 ## Contenido
 
-- [Funcionalidades](#funcionalidades)
-- [Tecnologías](#tecnologías)
-- [Arquitectura](#arquitectura)
-- [Base de datos](#base-de-datos)
-- [Instalación y ejecución](#instalación-y-ejecución)
-- [Autenticación con JWT](#autenticación-con-jwt)
-- [Roles y estados de usuario](#roles-y-estados-de-usuario)
-- [Endpoints](#endpoints)
-- [Ejemplos de peticiones](#ejemplos-de-peticiones)
-- [Manejo de errores](#manejo-de-errores)
-- [Auditoría](#auditoría)
-- [Pruebas](#pruebas)
-- [Despliegue en Tomcat](#despliegue-en-tomcat)
-- [Frontend](#frontend)
-- [Autora](#autora)
+[Funcionalidades](#funcionalidades) · [Tecnologías y estructura](#tecnologías-y-estructura) · [Instalación local](#instalación-local) · [Despliegue en Railway](#despliegue-en-railway) · [Autenticación JWT](#autenticación-jwt) · [Roles y estados](#roles-y-estados) · [Endpoints](#endpoints) · [Errores](#manejo-de-errores) · [Auditoría](#auditoría) · [Pruebas](#pruebas) · [Frontend](#frontend)
 
 ## Funcionalidades
 
-- CRUD de **ciudades, categorías, bodegas y productos**.
-- **Inventario por bodega**: el stock de cada producto se guarda por bodega y el total se calcula sumando.
-- **Movimientos** de entrada, salida y transferencia con varios productos. Se valida stock suficiente, capacidad de la bodega y productos repetidos. Si algo falla, no se guarda nada (`@Transactional`).
-- **Registro de empleados** con aprobación del administrador: pendiente, activo, declinado y despedido.
-- **Auditoría automática** de creaciones, ediciones y eliminaciones, con el JSON de antes y después.
-- **Reportes**: stock bajo, movimientos por rango de fechas, resumen por bodega y top 5 de productos más movidos.
-- **Seguridad con JWT** sin estado y contraseñas cifradas con BCrypt.
-- **Documentación interactiva** con Swagger.
+- CRUD de **bodegas, productos, ciudades y categorías**, con el stock de cada producto por bodega.
+- **Movimientos** de entrada, salida y transferencia con varios productos. Valida stock, capacidad y productos repetidos; si algo falla no se guarda nada (`@Transactional`).
+- **Registro de empleados** con aprobación del administrador.
+- **Auditoría automática** de cada INSERT, UPDATE y DELETE.
+- **Reportes**: stock bajo, movimientos por fechas, resumen por bodega y top 5 de productos más movidos.
+- **Documentación** con Swagger / OpenAPI 3.
 
-## Tecnologías
+## Tecnologías y estructura
 
-| Herramienta | Versión |
-|---|---|
-| Java | 17 |
-| Spring Boot | 4.0.10 |
-| Spring Data JPA / Hibernate | 7 |
-| Spring Security + JJWT | 0.12.6 |
-| MySQL | 8.0 |
-| springdoc-openapi (Swagger) | 3.0.0 |
-| Lombok, Jakarta Validation, Jackson | — |
-| Maven | 3.9+ |
-
-## Arquitectura
-
-Arquitectura en capas: cada petición pasa por el filtro JWT, llega al controlador, el servicio aplica las reglas de negocio y el repositorio habla con MySQL.
+Java 17 · Spring Boot 4.0.10 · Spring Data JPA · Spring Security + JJWT 0.12.6 · MySQL 8 · Jakarta Validation · Lombok · Jackson · springdoc-openapi 3.0.0 · Maven
 
 ```
-Cliente (Swagger / Postman / Frontend)
-        │  Authorization: Bearer <token>
-        ▼
-JwtAuthenticationFilter ──► Controller ──► Service ──► Repository ──► MySQL
-                                              │
-                                   AuditoriaListener (JPA) ──► tabla auditoria
+logitrack/
+├── database/        Scripts SQL
+└── src/main/java/com/logitrack/
+    ├── model/       9 entidades JPA y sus enums
+    ├── repository/  Consultas con JpaRepository y JPQL
+    ├── dto/         request y response (records)
+    ├── service/     Reglas de negocio
+    ├── controller/  Endpoints REST
+    ├── security/    JWT y Spring Security
+    ├── exception/   GlobalExceptionHandler
+    ├── audit/       AuditoriaListener
+    └── config/      Swagger y administrador inicial
 ```
 
-```
-com.logitrack
-├── model          Entidades JPA
-│   └── enums      Rol, EstadoUsuario, TipoMovimiento, TipoOperacion
-├── repository     Interfaces JPA con consultas personalizadas
-├── dto
-│   ├── request    Datos que llegan (records con validaciones)
-│   └── response   Datos que se devuelven (records)
-├── service        Reglas de negocio y validación de roles
-├── controller     Endpoints REST
-├── exception      Excepciones propias y GlobalExceptionHandler
-├── security       JwtService, filtro JWT, SecurityConfig
-├── config         Swagger, usuario admin inicial, SpringContext
-└── audit          AuditoriaListener
-```
+## Instalación local
 
-## Base de datos
-
-Nueve tablas normalizadas en tercera forma normal (3FN):
-
-| Tabla | Para qué sirve |
-|---|---|
-| `ciudad` | Ciudades donde hay bodegas |
-| `categoria` | Categorías de productos |
-| `bodega` | Bodegas con capacidad, ciudad y encargado |
-| `usuario` | Administradores y empleados, con su rol, estado y bodega |
-| `producto` | Catálogo con SKU único, precio y categoría |
-| `inventario_bodega` | Cantidad de cada producto en cada bodega |
-| `movimiento` | Encabezado de entradas, salidas y transferencias |
-| `detalle_movimiento` | Productos y cantidades de cada movimiento |
-| `auditoria` | Historial de cambios con JSON anterior y nuevo |
-
-Los scripts están en `src/main/resources`: `schema.sql` crea las tablas y `data.sql` inserta los datos iniciales.
-
-## Instalación y ejecución
-
-### Requisitos
-
-- JDK 17
-- MySQL 8
-- Maven (o el wrapper `mvnw` incluido)
-- IntelliJ IDEA (recomendado)
-
-### Pasos
-
-1. **Clona el repositorio**
-   ```bash
-   git clone <url-del-repositorio>
-   cd logitrack
+1. Clona el repositorio y abre la carpeta `logitrack` en IntelliJ.
+2. En MySQL Workbench ejecuta `logitrack/database/script_spring_boot.sql`: crea la base `logitrack_db`, sus 9 tablas y los datos iniciales.
+3. Configura las variables de entorno en *Run → Edit Configurations → Environment variables*. Los datos de conexión no están en el código:
    ```
-
-2. **Crea la base de datos** ejecutando en MySQL Workbench, en este orden:
+   DB_HOST=localhost;DB_PORT=3306;DB_NAME=logitrack_db;DB_USER=root;DB_PASSWORD=tu_contraseña
    ```
-   src/main/resources/schema.sql
-   src/main/resources/data.sql
-   ```
+4. Ejecuta `LogitrackApplication` y abre Swagger en http://localhost:8080/swagger-ui/index.html
 
-3. **Configura la contraseña de MySQL como variable de entorno.** El archivo `application.properties` la lee así, para que no quede en el repositorio:
-   ```properties
-   spring.datasource.password=${DB_PASSWORD}
-   ```
-   En IntelliJ: *Run → Edit Configurations → Environment variables* → `DB_PASSWORD=tu_contraseña`.
+Al arrancar se crea el administrador `admin` / `Admin2026*` si no existe.
 
-4. **Ejecuta la aplicación** desde `LogitrackApplication` o con:
-   ```bash
-   ./mvnw spring-boot:run
-   ```
+## Despliegue en Railway
 
-5. **Abre Swagger:** http://localhost:8080/swagger-ui/index.html
+La API corre en Railway con el Tomcat embebido de Spring Boot: `https://logitrack-production-9305be4f.up.railway.app`
 
-Al arrancar, el sistema crea el administrador si no existe:
+1. Proyecto en Railway con un servicio **MySQL** y un servicio conectado a este repositorio, con **Root Directory** `/logitrack`.
+2. Variables del servicio: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` y `DB_PASSWORD`, con los valores del MySQL de Railway.
+3. `server.forward-headers-strategy=framework` hace que Spring reconozca el HTTPS de Railway, para que Swagger funcione en producción.
+4. La configuración de CORS en `LogitrackApplication` permite que el frontend consuma la API desde otro origen.
 
-| Usuario | Contraseña |
-|---|---|
-| `admin` | `Admin2026*` |
+## Autenticación JWT
 
-## Autenticación con JWT
-
-1. Haz login en `POST /auth/login`:
+1. `POST /auth/login` con `{"username": "admin", "password": "Admin2026*"}` devuelve el token:
    ```json
-   {
-     "username": "admin",
-     "password": "Admin2026*"
-   }
+   { "token": "eyJhbGciOiJIUzM4NCJ9...", "tipo": "Bearer", "username": "admin", "rol": "ADMIN" }
    ```
-2. La respuesta trae el token:
-   ```json
-   {
-     "token": "eyJhbGciOiJIUzI1NiJ9...",
-     "username": "admin",
-     "rol": "ADMIN"
-   }
-   ```
-3. En Swagger, haz clic en **Authorize** y pega el token (sin escribir `Bearer`).
-4. En Postman, en la pestaña *Authorization*, elige **Bearer Token** y pega el token.
+2. En Swagger: **Authorize** y pega el token sin escribir `Bearer`. En Postman: *Authorization → Bearer Token*.
+3. Cada petición envía `Authorization: Bearer <token>`. El token dura 24 horas; sin él, las rutas protegidas responden **401**.
 
-El token dura 24 horas. Sin token, cualquier endpoint protegido responde **401**.
+Solo `/auth/**` y Swagger son públicos. Las contraseñas se guardan con BCrypt.
 
-## Roles y estados de usuario
+## Roles y estados
 
-| Rol | Qué puede hacer |
+| Rol | Puede |
 |---|---|
-| **ADMIN** | Todo: gestiona bodegas, productos y usuarios, ve todas las bodegas, reportes y auditorías |
-| **EMPLEADO** | Consulta y registra movimientos solo de su bodega |
-
-Los roles se validan en los servicios (`UsuarioActualService.validarAdmin()`); si un empleado intenta una acción de administrador, recibe **403**.
+| **ADMIN** | Gestionar bodegas, productos y usuarios; ver todas las bodegas, reportes y auditorías |
+| **EMPLEADO** | Consultar y registrar movimientos solo de su bodega (otra bodega → 403) |
 
 | Estado | Significado |
 |---|---|
-| `PENDIENTE` | Se registró y espera aprobación; no puede ingresar |
-| `ACEPTADO` | Aprobado por el administrador; ya puede ingresar |
-| Declinado | La solicitud se elimina de la base de datos |
+| `PENDIENTE` | Se registró; espera aprobación y no puede ingresar |
+| `ACEPTADO` | Aprobado; ya puede ingresar |
+| `DECLINADO` | Solicitud rechazada: se elimina |
 | `DESPEDIDO` | Inactivado: no ingresa, pero su historial se conserva |
 
 ## Endpoints
 
-37 endpoints en 9 grupos. Todos, excepto los de `/auth`, requieren token.
+37 endpoints en 9 grupos; el detalle completo está en Swagger.
 
-| Grupo | Método y ruta | Descripción | Rol |
-|---|---|---|---|
-| Auth | `POST /auth/login` | Iniciar sesión y obtener token | Público |
-| | `POST /auth/register` | Solicitar acceso como empleado | Público |
-| | `GET /auth/bodegas` | Bodegas para el formulario de registro | Público |
-| Ciudades | `GET/POST /ciudades`, `GET/PUT/DELETE /ciudades/{id}` | CRUD de ciudades | Lectura: todos · Escritura: ADMIN |
-| Categorías | `GET/POST /categorias`, `GET/PUT/DELETE /categorias/{id}` | CRUD de categorías | Lectura: todos · Escritura: ADMIN |
-| Bodegas | `GET/POST /bodegas`, `GET/PUT/DELETE /bodegas/{id}` | CRUD de bodegas | Lectura: todos · Escritura: ADMIN |
-| | `GET /bodegas/{id}/inventario` | Stock de una bodega | Todos (empleado: solo la suya) |
-| Productos | `GET/POST /productos`, `GET/PUT/DELETE /productos/{id}` | CRUD de productos | Lectura: todos · Escritura: ADMIN |
-| Usuarios | `GET /usuarios/me` | Datos del usuario con sesión | Todos |
-| | `GET /usuarios` | Lista de usuarios con filtro por estado | ADMIN |
-| | `PUT /usuarios/{id}/aceptar?bodegaId=` | Aprobar y asignar bodega | ADMIN |
-| | `DELETE /usuarios/{id}/declinar` | Rechazar solicitud | ADMIN |
-| | `PUT /usuarios/{id}/despedir` | Inactivar empleado | ADMIN |
-| Movimientos | `GET /movimientos`, `GET /movimientos/{id}` | Historial | Todos (empleado: su bodega) |
-| | `POST /movimientos` | Registrar entrada, salida o transferencia | Todos |
-| Auditorías | `GET /auditorias` | Cambios con filtros por usuario y tipo | ADMIN |
-| Reportes | `GET /reportes/stock-bajo?umbral=10` | Productos bajo el umbral | Todos |
-| | `GET /reportes/movimientos?inicio=&fin=` | Movimientos entre dos fechas | Todos |
-| | `GET /reportes/resumen` | Stock por bodega y top 5 de productos | ADMIN |
+| Grupo | Rutas principales | Quién |
+|---|---|---|
+| Auth | `POST /auth/login`, `POST /auth/register`, `GET /auth/bodegas` | Público |
+| Bodegas | `GET/POST /bodegas`, `GET/PUT/DELETE /bodegas/{id}`, `GET /bodegas/{id}/inventario` | Lectura: todos · Cambios: ADMIN |
+| Productos | `GET/POST /productos`, `GET/PUT/DELETE /productos/{id}` | Lectura: todos · Cambios: ADMIN |
+| Ciudades y categorías | CRUD en `/ciudades` y `/categorias` | Lectura: todos · Cambios: ADMIN |
+| Movimientos | `GET/POST /movimientos`, `GET /movimientos/{id}` | Todos (empleado: su bodega) |
+| Usuarios | `GET /usuarios`, `GET /usuarios/me`, `PUT /{id}/aceptar`, `DELETE /{id}/declinar`, `PUT /{id}/despedir` | ADMIN (`/me`: todos) |
+| Reportes | `GET /reportes/stock-bajo?umbral=10`, `GET /reportes/movimientos?inicio=&fin=`, `GET /reportes/resumen` | Todos · Resumen: ADMIN |
+| Auditorías | `GET /auditorias?usuario=&tipo=` | ADMIN |
 
-La lista completa, con los cuerpos de ejemplo, está en Swagger.
-
-## Ejemplos de peticiones
-
-### Registrar una transferencia
-
-`POST /movimientos`
+Ejemplo, `POST /movimientos`:
 ```json
 {
   "tipo": "TRANSFERENCIA",
   "bodegaOrigenId": 1,
   "bodegaDestinoId": 4,
   "observacion": "Reabastecimiento Bucaramanga",
-  "detalles": [
-    { "productoId": 1, "cantidad": 5 },
-    { "productoId": 3, "cantidad": 10 }
-  ]
+  "detalles": [ { "productoId": 1, "cantidad": 5 } ]
 }
 ```
-
-Reglas por tipo:
-
-| Tipo | Origen | Destino |
-|---|---|---|
-| `ENTRADA` | No lleva | Obligatorio |
-| `SALIDA` | Obligatorio | No lleva |
-| `TRANSFERENCIA` | Obligatorio | Obligatorio y distinto al origen |
-
-### Crear un producto
-
-`POST /productos`
-```json
-{
-  "sku": "TEC-010",
-  "nombre": "Teclado mecánico",
-  "precio": 180000,
-  "categoriaId": 1
-}
-```
-
-### Consultar movimientos por fechas
-
-`GET /reportes/movimientos?inicio=2026-12-01&fin=2026-12-15`
 
 ## Manejo de errores
 
-Todos los errores vuelven en el mismo formato JSON, desde `GlobalExceptionHandler`:
+`GlobalExceptionHandler` (`@RestControllerAdvice`) devuelve todos los errores en el mismo JSON: `timestamp`, `status`, `error`, `mensaje`, `path` y, en validaciones, `errores` por campo.
 
-```json
-{
-  "mensaje": "Datos inválidos",
-  "errores": {
-    "precio": "El precio debe ser mayor a 0"
-  }
-}
-```
-
-| Código | Cuándo ocurre |
+| Código | Cuándo |
 |---|---|
-| 400 | Datos inválidos, dato duplicado o regla de negocio incumplida (stock o capacidad insuficiente) |
+| 400 | Datos inválidos, duplicados o regla de negocio (stock, capacidad) |
 | 401 | Sin token, token vencido o credenciales incorrectas |
-| 403 | Un empleado intenta una acción de administrador o de otra bodega |
+| 403 | Acción sin permiso, usuario pendiente o despedido |
 | 404 | El recurso no existe |
-| 500 | Error inesperado (queda registrado en el log) |
+| 500 | Error inesperado (queda en el log) |
 
 ## Auditoría
 
-Ocho entidades llevan `@EntityListeners(AuditoriaListener.class)`. Sin que el servicio tenga que hacer nada:
-
-- `@PostLoad` guarda una foto de la entidad al leerla.
-- `@PostPersist`, `@PostUpdate` y `@PostRemove` registran la operación con el usuario, la fecha, la entidad y su id.
-- El estado anterior y el nuevo se guardan como JSON con Jackson. La contraseña nunca se guarda.
-
-Ejemplo de un registro de edición:
-
-| tipo_operacion | entidad | valor_anterior | valor_nuevo |
-|---|---|---|---|
-| UPDATE | InventarioBodega | `{"cantidad": 40, ...}` | `{"cantidad": 35, ...}` |
+- Ocho entidades llevan `@EntityListeners(AuditoriaListener.class)`.
+- `@PostLoad` guarda el estado anterior; `@PostPersist`, `@PostUpdate` y `@PostRemove` registran el cambio con usuario y fecha.
+- El antes y el después se guardan como JSON con Jackson; la contraseña nunca se guarda. Se consulta en `GET /auditorias`.
 
 ## Pruebas
 
@@ -321,29 +171,6 @@ Todas las pruebas se hicieron desde Swagger y Postman, y las auditorías se veri
 
 ### Auditoría en MySQL
 ![Tabla auditoria](docs/capturas/12-auditoria-mysql.png)
-
-## Despliegue en Tomcat
-
-1. En el `pom.xml`, el empaquetado es `war` y Tomcat queda con scope `provided`:
-   ```xml
-   <packaging>war</packaging>
-   ```
-   ```xml
-   <dependency>
-       <groupId>org.springframework.boot</groupId>
-       <artifactId>spring-boot-starter-tomcat</artifactId>
-       <scope>provided</scope>
-   </dependency>
-   ```
-2. La clase principal extiende `SpringBootServletInitializer`.
-3. Genera el archivo:
-   ```bash
-   ./mvnw clean package -DskipTests
-   ```
-4. Copia `target/logitrack-0.0.1-SNAPSHOT.war` a la carpeta `webapps` de Tomcat 11 y renómbralo `logitrack.war`.
-5. Define la variable de entorno `DB_PASSWORD` en Tomcat (`bin/setenv.bat` o `bin/setenv.sh`).
-6. Inicia Tomcat con `bin/startup.bat` (Windows) o `bin/startup.sh` (Linux/Mac).
-7. La API queda en `http://localhost:8080/logitrack` y Swagger en `http://localhost:8080/logitrack/swagger-ui/index.html`.
 
 ## Frontend
 
